@@ -26,6 +26,8 @@ export class StandardMaterials {
   mp3_2: any;
   mp3_3: any;
   mp3_bgm: any;
+  audioInitPromise: Promise<void> | null = null;
+  audioUnlocked = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -36,7 +38,6 @@ export class StandardMaterials {
     this.scene = this.CreateScene();
     this.CreateTestBox(this.modelName);
     this.CreateController();
-    this.CreateAudioEngine();
     this.CreateButton();
     this.CreatePointerObserver();
 
@@ -266,11 +267,9 @@ export class StandardMaterials {
     );
 
     await this.audioEngine.unlockAsync();
-    this.mp3_bgm.volume = 0
+    this.mp3_bgm.volume = 0;
     this.mp3_bgm.loop = true;
-    if (!this.mp3_bgm.isPlaying) {
-      this.mp3_bgm.play();
-    }
+    this.audioUnlocked = true;
   }
 
   //the click-and-play mechanism of button
@@ -352,13 +351,28 @@ export class StandardMaterials {
   //The pointer that makes clicking mechanism possible
 
   CreatePointerObserver(): void {
-    const pointerDown = (mesh: any) => {
+    const pointerDown = async (mesh: any) => {
       if (
         !mesh ||
         typeof mesh.name !== "string" ||
         mesh.name.indexOf("button") !== 0
       )
         return;
+
+      // initialize audio on first user gesture to satisfy browser autoplay rules
+      if (!this.audioUnlocked) {
+        if (!this.audioInitPromise) {
+          this.audioInitPromise = this.CreateAudioEngine().catch((error) => {
+            console.warn("Audio init failed", error);
+            this.onStatus?.("Audio loading failed");
+          });
+        }
+        try {
+          await this.audioInitPromise;
+        } catch {
+          // ignore; continue to try playback after gesture
+        }
+      }
 
       // select sound based on which button was clicked
       let soundToPlay: any = null;
@@ -369,12 +383,20 @@ export class StandardMaterials {
       else if (mesh.name === "button_red") soundToPlay = this.mp3_3; // red -> mp3_3
       // fallback to mp3_1 if mapping missing
       if (!soundToPlay) soundToPlay = this.mp3_1;
+
       try {
-        this.mp3_1.stop();
-        this.mp3_2.stop();
-        this.mp3_3.stop();
-        this.mp3_bgm.setVolume(0.1, { duration: 2, shape: AudioParameterRampShape.Logarithmic });
-        soundToPlay && soundToPlay.play();
+        if (this.mp3_1) this.mp3_1.stop();
+        if (this.mp3_2) this.mp3_2.stop();
+        if (this.mp3_3) this.mp3_3.stop();
+        if (this.mp3_bgm) {
+          this.mp3_bgm.setVolume(0.1, {
+            duration: 2,
+            shape: AudioParameterRampShape.Logarithmic,
+          });
+        }
+        if (soundToPlay) {
+          soundToPlay.play();
+        }
       } catch (e) {
         console.warn("play failed", e);
       }
