@@ -265,12 +265,12 @@ export class StandardMaterials {
       this.audioEngine,
     );
 
-    // await this.audioEngine.unlockAsync();
-    // this.mp3_bgm.volume = 0.1;
-    // this.mp3_bgm.loop = true;
-    // if (!this.mp3_bgm.isPlaying) {
-    //   this.mp3_bgm.play();
-    // }
+    await this.audioEngine.unlockAsync();
+    this.mp3_bgm.volume = 0
+    this.mp3_bgm.loop = true;
+    if (!this.mp3_bgm.isPlaying) {
+      this.mp3_bgm.play();
+    }
   }
 
   //the click-and-play mechanism of button
